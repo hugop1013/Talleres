@@ -1,45 +1,60 @@
 package uniandes.dpoo.aerolinea.consola;
 
-import java.io.IOException;
-
 import uniandes.dpoo.aerolinea.exceptions.InformacionInconsistenteException;
 import uniandes.dpoo.aerolinea.modelo.Aerolinea;
+import uniandes.dpoo.aerolinea.modelo.Aeropuerto;
+import uniandes.dpoo.aerolinea.modelo.Avion;
+import uniandes.dpoo.aerolinea.modelo.Ruta;
 import uniandes.dpoo.aerolinea.persistencia.CentralPersistencia;
-import uniandes.dpoo.aerolinea.persistencia.TipoInvalidoException;
 
 public class ConsolaArerolinea extends ConsolaBasica
 {
     private Aerolinea unaAerolinea;
 
-    /**
-     * Es un método que corre la aplicación y realmente no hace nada interesante: sólo muestra cómo se podría utilizar la clase Aerolínea para hacer pruebas.
-     */
+    public void inicializarAplicacion( )
+    {
+        unaAerolinea = new Aerolinea( );
+    }
+
     public void correrAplicacion( )
     {
         try
         {
-            unaAerolinea = new Aerolinea( );
-            // String archivo = this.pedirCadenaAlUsuario( "Digite el nombre del archivo json con la información de una aerolinea" );
-            String archivo = "tiquetes.json"; 
-            unaAerolinea.cargarTiquetes( "./datos/" + archivo, CentralPersistencia.JSON );
+            // 1. Cargar la estructura base de datos de prueba en memoria directamente
+            prepararDatosBase( );
+
+            // 2. Cargar tiquetes
+            unaAerolinea.cargarTiquetes( "./datos/tiquetes.json", CentralPersistencia.JSON );
+            System.out.println( "Tiquetes cargados correctamente." );
         }
-        catch( TipoInvalidoException e )
+        catch ( InformacionInconsistenteException e )
         {
-            e.printStackTrace( );
+            System.out.println( "Error de inconsistencia en los datos: " + e.getMessage( ) );
         }
-        catch( IOException e )
+        catch ( Exception e )
         {
-            e.printStackTrace();
+            System.out.println( "Error al ejecutar la aplicación: " + e.getMessage( ) );
         }
-        catch( InformacionInconsistenteException e )
-        {
-            e.printStackTrace();
-        }
+    }
+
+    private void prepararDatosBase( ) throws Exception
+    {
+        Aeropuerto bog = new Aeropuerto( "El Dorado", "BOG", "Bogotá", 4.7016, -74.1469 );
+        Aeropuerto mde = new Aeropuerto( "José María Córdova", "MDE", "Medellín", 6.1645, -75.4231 );
+
+        Ruta ruta = new Ruta( bog, mde, "0800", "0900", "4558" );
+        unaAerolinea.agregarRuta( ruta );
+
+        Avion avion = new Avion( "Airbus A320", 150 );
+        unaAerolinea.agregarAvion( avion );
+
+        unaAerolinea.programarVuelo( "2024-11-05", "4558", "Airbus A320" );
     }
 
     public static void main( String[] args )
     {
-        ConsolaArerolinea ca = new ConsolaArerolinea( );
-        ca.correrAplicacion( );
+        ConsolaArerolinea consola = new ConsolaArerolinea( );
+        consola.inicializarAplicacion( );
+        consola.correrAplicacion( );
     }
 }

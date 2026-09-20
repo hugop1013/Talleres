@@ -2,213 +2,191 @@ package uniandes.dpoo.aerolinea.persistencia;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.PrintWriter;
 import java.nio.file.Files;
-
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import uniandes.dpoo.aerolinea.exceptions.AeropuertoDuplicadoException;
 import uniandes.dpoo.aerolinea.exceptions.InformacionInconsistenteException;
-
 import uniandes.dpoo.aerolinea.modelo.Aerolinea;
 import uniandes.dpoo.aerolinea.modelo.Aeropuerto;
 import uniandes.dpoo.aerolinea.modelo.Avion;
 import uniandes.dpoo.aerolinea.modelo.Ruta;
-import uniandes.dpoo.aerolinea.modelo.Vuelo;
 
 public class PersistenciaAerolineaJson implements IPersistenciaAerolinea
 {
-    private static final String NOMBRE_AEROPUERTO = "nombre";
-    private static final String CODIGO_AEROPUERTO = "codigo";
-    private static final String CIUDAD_AEROPUERTO = "ciudad";
-    private static final String LATITUD_AEROPUERTO = "latitud";
-    private static final String LONGITUD_AEROPUERTO = "longitud";
-
-    private static final String NOMBRE_AVION = "nombre";
-    private static final String CAPACIDAD_AVION = "capacidad";
-
-    private static final String CODIGO_RUTA = "codigoRuta";
-    private static final String HORA_SALIDA_RUTA = "horaSalida";
-    private static final String HORA_LLEGADA_RUTA = "horaLlegada";
-    private static final String ORIGEN_RUTA = "origen";
-    private static final String DESTINO_RUTA = "destino";
-
-    private static final String FECHA_VUELO = "fecha";
-    private static final String RUTA_VUELO = "codigoRuta";
-    private static final String AVION_VUELO = "nombreAvion";
-
     @Override
     public void cargarAerolinea( String archivo, Aerolinea aerolinea ) throws IOException, InformacionInconsistenteException
     {
-        String contenido = new String( Files.readAllBytes( new File( archivo ).toPath( ) ) );
-        JSONObject jObject = new JSONObject( contenido );
+        File file = new File( archivo );
+        if ( !file.exists( ) )
+        {
+            return;
+        }
 
-        cargarAeropuertos( jObject.getJSONArray( "aeropuertos" ) );
-        cargarAviones( aerolinea, jObject.getJSONArray( "aviones" ) );
-        cargarRutas( aerolinea, jObject.getJSONArray( "rutas" ) );
-        cargarVuelos( aerolinea, jObject.getJSONArray( "vuelos" ) );
+        String contenido = new String( Files.readAllBytes( file.toPath( ) ) );
+        if ( contenido.trim( ).isEmpty( ) )
+        {
+            return;
+        }
+
+        JSONObject jObjetos = new JSONObject( contenido );
+
+        // Cargar aviones si la clave existe
+        if ( jObjetos.has( "aviones" ) )
+        {
+            JSONArray jAviones = jObjetos.getJSONArray( "aviones" );
+            for ( int i = 0; i < jAviones.length( ); i++ )
+            {
+                JSONObject jAvion = jAviones.getJSONObject( i );
+                String nombre = jAvion.getString( "nombre" );
+                int capacidad = jAvion.getInt( "capacidad" );
+                Avion avion = new Avion( nombre, capacidad );
+                aerolinea.agregarAvion( avion );
+            }
+        }
+
+        // Cargar aeropuertos si la clave existe
+        if ( jObjetos.has( "aeropuertos" ) )
+        {
+            JSONArray jAeropuertos = jObjetos.getJSONArray( "aeropuertos" );
+            for ( int i = 0; i < jAeropuertos.length( ); i++ )
+            {
+                JSONObject jAeropuerto = jAeropuertos.getJSONObject( i );
+                try
+                {
+                    new Aeropuerto(
+                        jAeropuerto.getString( "nombre" ),
+                        jAeropuerto.getString( "codigo" ),
+                        jAeropuerto.getString( "nombreCiudad" ),
+                        jAeropuerto.getDouble( "latitud" ),
+                        jAeropuerto.getDouble( "longitud" )
+                    );
+                }
+                catch ( Exception e )
+                {
+                    // Si el aeropuerto ya estaba cargado o hay un duplicado, se ignora la excepción
+                }
+            }
+        }
+
+        // Cargar rutas si la clave existe
+        if ( jObjetos.has( "rutas" ) )
+        {
+            JSONArray jRutas = jObjetos.getJSONArray( "rutas" );
+            for ( int i = 0; i < jRutas.length( ); i++ )
+            {
+                JSONObject jRuta = jRutas.getJSONObject( i );
+                String codigoRuta = jRuta.getString( "codigoRuta" );
+                String horaSalida = jRuta.getString( "horaSalida" );
+                String horaLlegada = jRuta.getString( "horaLlegada" );
+
+                JSONObject jOrigen = jRuta.getJSONObject( "origen" );
+                Aeropuerto origen = null;
+                try
+                {
+                    origen = new Aeropuerto( 
+                        jOrigen.getString( "nombre" ), 
+                        jOrigen.getString( "codigo" ), 
+                        jOrigen.getString( "nombreCiudad" ), 
+                        jOrigen.getDouble( "latitud" ), 
+                        jOrigen.getDouble( "longitud" ) 
+                    );
+                }
+                catch ( Exception e )
+                {
+                    
+                }
+
+                JSONObject jDestino = jRuta.getJSONObject( "destino" );
+                Aeropuerto destino = null;
+                try
+                {
+                    destino = new Aeropuerto( 
+                        jDestino.getString( "nombre" ), 
+                        jDestino.getString( "codigo" ), 
+                        jDestino.getString( "nombreCiudad" ), 
+                        jDestino.getDouble( "latitud" ), 
+                        jDestino.getDouble( "longitud" ) 
+                    );
+                }
+                catch ( Exception e )
+                {
+                    
+                }
+
+                Ruta ruta = new Ruta( origen, destino, horaSalida, horaLlegada, codigoRuta );
+                aerolinea.agregarRuta( ruta );
+            }
+        }
+
+        // Cargar vuelos si la clave existe
+        if ( jObjetos.has( "vuelos" ) )
+        {
+            JSONArray jVuelos = jObjetos.getJSONArray( "vuelos" );
+            for ( int i = 0; i < jVuelos.length( ); i++ )
+            {
+                JSONObject jVuelo = jVuelos.getJSONObject( i );
+                String fecha = jVuelo.getString( "fecha" );
+                String codigoRuta = jVuelo.getString( "codigoRuta" );
+                String nombreAvion = jVuelo.getString( "nombreAvion" );
+
+                try
+                {
+                    aerolinea.programarVuelo( fecha, codigoRuta, nombreAvion );
+                }
+                catch ( Exception e )
+                {
+                    throw new InformacionInconsistenteException( e.getMessage( ) );
+                }
+            }
+        }
     }
 
     @Override
     public void salvarAerolinea( String archivo, Aerolinea aerolinea ) throws IOException
     {
-        JSONObject jObject = new JSONObject( );
+        JSONObject jObjetos = new JSONObject( );
 
-        JSONArray jAeropuertos = salvarAeropuertos( aerolinea );
-        jObject.put( "aeropuertos", jAeropuertos );
-
-        JSONArray jAviones = salvarAviones( aerolinea );
-        jObject.put( "aviones", jAviones );
-
-        JSONArray jRutas = salvarRutas( aerolinea );
-        jObject.put( "rutas", jRutas );
-
-        JSONArray jVuelos = salvarVuelos( aerolinea );
-        jObject.put( "vuelos", jVuelos );
-
-        PrintWriter pw = new PrintWriter( archivo );
-        jObject.write( pw, 2, 0 );
-        pw.close( );
-    }
-
-    private void cargarAeropuertos( JSONArray jAeropuertos ) throws InformacionInconsistenteException
-    {
-        for ( int i = 0; i < jAeropuertos.length( ); i++ )
-        {
-            JSONObject jAeropuerto = jAeropuertos.getJSONObject( i );
-            String nombre = jAeropuerto.getString( NOMBRE_AEROPUERTO );
-            String codigo = jAeropuerto.getString( CODIGO_AEROPUERTO );
-            String ciudad = jAeropuerto.getString( CIUDAD_AEROPUERTO );
-            double latitud = jAeropuerto.getDouble( LATITUD_AEROPUERTO );
-            double longitud = jAeropuerto.getDouble( LONGITUD_AEROPUERTO );
-
-            try
-            {
-                new Aeropuerto( nombre, codigo, ciudad, latitud, longitud );
-            }
-            catch ( AeropuertoDuplicadoException e )
-            {
-                throw new InformacionInconsistenteException( "Aeropuerto duplicado: " + codigo );
-            }
-        }
-    }
-
-    private void cargarAviones( Aerolinea aerolinea, JSONArray jAviones )
-    {
-        for ( int i = 0; i < jAviones.length( ); i++ )
-        {
-            JSONObject jAvion = jAviones.getJSONObject( i );
-            String nombre = jAvion.getString( NOMBRE_AVION );
-            int capacidad = jAvion.getInt( CAPACIDAD_AVION );
-
-            Avion avion = new Avion( nombre, capacidad );
-            aerolinea.agregarAvion( avion );
-        }
-    }
-
-    private void cargarRutas( Aerolinea aerolinea, JSONArray jRutas ) throws InformacionInconsistenteException
-    {
-        for ( int i = 0; i < jRutas.length( ); i++ )
-        {
-            JSONObject jRuta = jRutas.getJSONObject( i );
-            String codigoRuta = jRuta.getString( CODIGO_RUTA );
-            String horaSalida = jRuta.getString( HORA_SALIDA_RUTA );
-            String horaLlegada = jRuta.getString( HORA_LLEGADA_RUTA );
-            String codigoOrigen = jRuta.getString( ORIGEN_RUTA );
-            String codigoDestino = jRuta.getString( DESTINO_RUTA );
-
-            Aeropuerto origen = null;
-            Aeropuerto destino = null;
-
-            for ( Ruta r : aerolinea.getRutas( ) )
-            {
-                if ( r.getOrigen( ).getCodigo( ).equals( codigoOrigen ) ) origen = r.getOrigen( );
-                if ( r.getDestino( ).getCodigo( ).equals( codigoDestino ) ) destino = r.getDestino( );
-            }
-
-            Ruta ruta = new Ruta( origen, destino, horaSalida, horaLlegada, codigoRuta );
-            aerolinea.agregarRuta( ruta );
-        }
-    }
-
-    private void cargarVuelos( Aerolinea aerolinea, JSONArray jVuelos ) throws InformacionInconsistenteException
-    {
-        for ( int i = 0; i < jVuelos.length( ); i++ )
-        {
-            JSONObject jVuelo = jVuelos.getJSONObject( i );
-            String fecha = jVuelo.getString( FECHA_VUELO );
-            String codigoRuta = jVuelo.getString( RUTA_VUELO );
-            String nombreAvion = jVuelo.getString( AVION_VUELO );
-
-            try
-            {
-                aerolinea.programarVuelo( fecha, codigoRuta, nombreAvion );
-            }
-            catch ( Exception e )
-            {
-                throw new InformacionInconsistenteException( e.getMessage( ) );
-            }
-        }
-    }
-
-    private JSONArray salvarAeropuertos( Aerolinea aerolinea )
-    {
-        JSONArray jAeropuertos = new JSONArray( );
-        for ( Ruta ruta : aerolinea.getRutas( ) )
-        {
-            Aeropuerto origen = ruta.getOrigen( );
-            JSONObject jOrigen = new JSONObject( );
-            jOrigen.put( NOMBRE_AEROPUERTO, origen.getNombre( ) );
-            jOrigen.put( CODIGO_AEROPUERTO, origen.getCodigo( ) );
-            jOrigen.put( CIUDAD_AEROPUERTO, origen.getNombreCiudad( ) );
-            jOrigen.put( LATITUD_AEROPUERTO, origen.getLatitud( ) );
-            jOrigen.put( LONGITUD_AEROPUERTO, origen.getLongitud( ) );
-            jAeropuertos.put( jOrigen );
-        }
-        return jAeropuertos;
-    }
-
-    private JSONArray salvarAviones( Aerolinea aerolinea )
-    {
+        // Guardar Aviones
         JSONArray jAviones = new JSONArray( );
         for ( Avion avion : aerolinea.getAviones( ) )
         {
             JSONObject jAvion = new JSONObject( );
-            jAvion.put( NOMBRE_AVION, avion.getNombre( ) );
-            jAvion.put( CAPACIDAD_AVION, avion.getCapacidad( ) );
+            jAvion.put( "nombre", avion.getNombre( ) );
+            jAvion.put( "capacidad", avion.getCapacidad( ) );
             jAviones.put( jAvion );
         }
-        return jAviones;
-    }
+        jObjetos.put( "aviones", jAviones );
 
-    private JSONArray salvarRutas( Aerolinea aerolinea )
-    {
+        // Guardar Rutas
         JSONArray jRutas = new JSONArray( );
         for ( Ruta ruta : aerolinea.getRutas( ) )
         {
             JSONObject jRuta = new JSONObject( );
-            jRuta.put( CODIGO_RUTA, ruta.getCodigoRuta( ) );
-            jRuta.put( HORA_SALIDA_RUTA, ruta.getHoraSalida( ) );
-            jRuta.put( HORA_LLEGADA_RUTA, ruta.getHoraLlegada( ) );
-            jRuta.put( ORIGEN_RUTA, ruta.getOrigen( ).getCodigo( ) );
-            jRuta.put( DESTINO_RUTA, ruta.getDestino( ).getCodigo( ) );
+            jRuta.put( "codigoRuta", ruta.getCodigoRuta( ) );
+            jRuta.put( "horaSalida", ruta.getHoraSalida( ) );
+            jRuta.put( "horaLlegada", ruta.getHoraLlegada( ) );
+
+            JSONObject jOrigen = new JSONObject( );
+            jOrigen.put( "nombre", ruta.getOrigen( ).getNombre( ) );
+            jOrigen.put( "codigo", ruta.getOrigen( ).getCodigo( ) );
+            jOrigen.put( "nombreCiudad", ruta.getOrigen( ).getNombreCiudad( ) );
+            jOrigen.put( "latitud", ruta.getOrigen( ).getLatitud( ) );
+            jOrigen.put( "longitud", ruta.getOrigen( ).getLongitud( ) );
+            jRuta.put( "origen", jOrigen );
+
+            JSONObject jDestino = new JSONObject( );
+            jDestino.put( "nombre", ruta.getDestino( ).getNombre( ) );
+            jDestino.put( "codigo", ruta.getDestino( ).getCodigo( ) );
+            jDestino.put( "nombreCiudad", ruta.getDestino( ).getNombreCiudad( ) );
+            jDestino.put( "latitud", ruta.getDestino( ).getLatitud( ) );
+            jDestino.put( "longitud", ruta.getDestino( ).getLongitud( ) );
+            jRuta.put( "destino", jDestino );
+
             jRutas.put( jRuta );
         }
-        return jRutas;
-    }
+        jObjetos.put( "rutas", jRutas );
 
-    private JSONArray salvarVuelos( Aerolinea aerolinea )
-    {
-        JSONArray jVuelos = new JSONArray( );
-        for ( Vuelo vuelo : aerolinea.getVuelos( ) )
-        {
-            JSONObject jVuelo = new JSONObject( );
-            jVuelo.put( FECHA_VUELO, vuelo.getFecha( ) );
-            jVuelo.put( RUTA_VUELO, vuelo.getRuta( ).getCodigoRuta( ) );
-            jVuelo.put( AVION_VUELO, vuelo.getAvion( ).getNombre( ) );
-            jVuelos.put( jVuelo );
-        }
-        return jVuelos;
+        Files.write( new File( archivo ).toPath( ), jObjetos.toString( 2 ).getBytes( ) );
     }
 }
