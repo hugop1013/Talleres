@@ -1,0 +1,40 @@
+{
+  "aviones": [
+    {
+      "nombre": "Airbus A320",
+      "capacidad": 150
+    },
+    {
+      "nombre": "Boeing 737",
+      "capacidad": 180
+    }
+  ],
+  "rutas": [
+    {
+      "codigoRuta": "4558",
+      "horaSalida": "0800",
+      "horaLlegada": "1000",
+      "origen": {
+        "nombre": "El Dorado",
+        "codigo": "BOG",
+        "nombreCiudad": "Bogotá",
+        "latitud": 4.7016,
+        "longitud": -74.1469
+      },
+      "destino": {
+        "nombre": "José María Córdova",
+        "codigo": "MDE",
+        "nombreCiudad": "Medellín",
+        "latitud": 6.1645,
+        "longitud": -75.4231
+      }
+    }
+  ],
+  "vuelos": [
+    {
+      "fecha": "2024-10-15",
+      "codigoRuta": "4558",
+      "nombreAvion": "Airbus A320"
+    }
+  ]
+}
